@@ -3,7 +3,7 @@ module github.com/digitalbile/softwarr
 go 1.27.3
 
 require (
-	github.com/coreos/go-oidc/v3 v3.21.0
+	github.com/coreos/go-oidc/v3 v3.22.0
 	github.com/oauth2-proxy/mockoidc v0.0.0-20261103160011-e06ed0b7cb7f
 	github.com/pressly/goose/v3 v3.30.2
 	github.com/stretchr/testify v1.12.1
