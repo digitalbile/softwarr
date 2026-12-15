@@ -109,8 +109,15 @@ test('the same release from two indexers renders as two rows without key clashes
   const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
   setup({}, () =>
     HttpResponse.json([
-      result({ key: 'ih:same', title: 'Twin app', indexer: 'One', indexerId: 1 }),
-      result({ key: 'ih:same', title: 'Twin app', indexer: 'Two', indexerId: 2, categories: [4020, 100001] }),
+      result({ key: 'ih:same', title: 'Twin app', indexer: 'One', indexerId: 1, token: 'tok-1' }),
+      result({
+        key: 'ih:same',
+        title: 'Twin app',
+        indexer: 'Two',
+        indexerId: 2,
+        categories: [4020, 100001],
+        token: 'tok-2',
+      }),
     ]),
   )
   await runSearch()
@@ -307,4 +314,30 @@ test('the drawer keeps its release while it closes', async () => {
   // Until the slide-out finishes, it still shows the release, not an empty panel.
   expect(within(drawer).getByRole('rowheader', { name: 'Size' })).toBeInTheDocument()
   await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Delta app' })).not.toBeInTheDocument())
+})
+
+// A result as users who aren't admins get it: no indexer or release identifiers.
+function userResult(over: Partial<SearchResult>): SearchResult {
+  const { guid, indexer, indexerId, protocol, infoHash, fileCount, indexerFlags, infoUrl, ...rest } = result(over)
+  return rest
+}
+
+test('users see no indexer, in the results or the request dialog', async () => {
+  const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+  setup({}, () =>
+    HttpResponse.json([
+      userResult({ key: 'k:1', title: 'Delta app', token: 'tok-a' }),
+      userResult({ key: 'k:1', title: 'Delta app', token: 'tok-b' }),
+    ]),
+  )
+  const u = await runSearch()
+  await waitFor(() => expect(screen.getAllByText('Delta app')).toHaveLength(2))
+  expect(screen.queryByRole('columnheader', { name: 'Indexer' })).not.toBeInTheDocument()
+  await u.click(screen.getAllByRole('button', { name: 'Request Delta app' })[0])
+  const dialog = await screen.findByRole('dialog', { name: 'Request this release' })
+  expect(within(dialog).getByText('1.0 GiB')).toBeInTheDocument()
+  expect(within(dialog).queryByText(/ from /)).not.toBeInTheDocument()
+  const clashes = errors.mock.calls.filter((c) => String(c[0]).includes('same key'))
+  errors.mockRestore()
+  expect(clashes).toEqual([])
 })

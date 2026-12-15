@@ -13,7 +13,6 @@ These came from the code review of the phase-1 branch.
 ## Smaller issues
 
 - A request with a wrong API key and no CSRF header gets a CSRF error. "Invalid API key" with a 401 would be clearer.
-- Every user's search results include each release's `guid`, and some indexers set the GUID to the download link, which can carry a passkey. Search results could leave it out for users who aren't admins.
 - `redactURL` keeps the URL path. A tracker that puts its passkey in the path, not the query string, could still show it in a request's error text.
 - If an install already has an admin claim name saved with an empty value, it can't save settings until that pair is fixed. The error message explains what to change.
 - If an admin resets a user's password while that user is signed in, the user's live updates keep retrying every 30 seconds. The user only reaches the change-password page on their next ordinary request. The reconnect check could call `refresh()` when `/auth/me` reports `mustChangePassword`.

@@ -352,3 +352,39 @@ func TestSearchSendsInfoURLToAdminsOnly(t *testing.T) {
 	assert.NotContains(t, string(body), "infoUrl")
 	assert.NotContains(t, string(body), "passkey=secret")
 }
+
+func TestSearchShowsUsersOnlyWhatTheyNeed(t *testing.T) {
+	ts := newTestServer(t)
+	fp := newFakeProwlarr(t)
+	configureProwlarr(t, ts, fp.URL)
+	admin := ts.newClient()
+	admin.loginAsOwner()
+	ts.loginAsUser()
+
+	body := readBody(t, ts.do("GET", "/api/v1/search?q=x", nil))
+	for _, leak := range []string{`"guid"`, `"indexer"`, `"indexerId"`, `"infoHash"`, `"protocol"`, `"fileCount"`,
+		`"indexerFlags"`, "ExampleTracker", "UsenetIndexer", "tracker.example", "0123456789", "nzb-guid"} {
+		assert.NotContains(t, body, leak)
+	}
+	type row struct {
+		Key   string `json:"key"`
+		Title string `json:"title"`
+		Size  int64  `json:"size"`
+		Token string `json:"token"`
+	}
+	rows := decodeString[[]row](t, body)
+	require.Len(t, rows, 3)
+	for _, r := range rows {
+		assert.NotEmpty(t, r.Title)
+		assert.NotZero(t, r.Size)
+		assert.NotEmpty(t, r.Token)
+		assert.Regexp(t, `^k:[0-9a-f]{32}$`, r.Key)
+	}
+	// The same release gets the same key in the next search.
+	again := decode[[]row](t, ts.do("GET", "/api/v1/search?q=x", nil))
+	assert.Equal(t, rows[0].Key, again[0].Key)
+
+	full := readBody(t, admin.do("GET", "/api/v1/search?q=x", nil))
+	assert.Contains(t, full, "ExampleTracker")
+	assert.Contains(t, full, keyA)
+}

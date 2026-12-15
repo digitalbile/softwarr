@@ -18,5 +18,5 @@ Sonarr and Radarr send these links to their UI unchanged and only scrub their lo
 ## Consequences
 
 - A secret in a tracker's details link is visible to admins. They already hold every credential Prowlarr has.
-- Users who aren't admins never receive the link, so they can't leak it. Most of them have no account on the admin's trackers anyway.
+- Users who aren't admins never receive the link, so they can't leak it. Most of them have no account on the admin's trackers anyway. ADR 0006 also stops sending them the release GUID, which is often the same link.
 - Releases saved before this change have no link.

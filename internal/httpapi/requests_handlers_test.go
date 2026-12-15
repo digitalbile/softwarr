@@ -310,3 +310,47 @@ func TestRequestErrorDetailIsForAdminsOnly(t *testing.T) {
 	require.Len(t, act, 1)
 	assert.Equal(t, "Importing from /downloads/Thing failed: permission denied", act[0]["errorDetail"])
 }
+
+func TestRequestReleaseIsTitleAndSizeForUsers(t *testing.T) {
+	ts := newTestServer(t)
+	seedClient(t, ts)
+	owner := ts.newClient()
+	o := owner.loginAsOwner()
+	user := ts.newClient()
+	u := user.loginAsUser()
+	st, err := ts.Deps.Settings.Get(t.Context())
+	require.NoError(t, err)
+	st.LibraryRoot = "/library"
+	require.NoError(t, ts.Deps.Settings.Save(t.Context(), st))
+
+	rel := relFor("a")
+	rel.Indexer, rel.IndexerID, rel.Size, rel.InfoHash = "SecretTracker", 9, 42, "abc"
+	resp := user.do("POST", "/api/v1/requests", map[string]any{"token": ts.token(rel, u.ID)})
+	require.Equal(t, http.StatusCreated, resp.StatusCode)
+	created := readBody(t, resp)
+	id := decodeString[requestBody](t, created).ID
+	path := "/api/v1/requests/" + strconv.FormatInt(id, 10)
+
+	repl := relFor("b")
+	repl.Indexer = "OtherTracker"
+	resp = owner.do("POST", path+"/approve", map[string]any{"replacementToken": ts.token(repl, o.ID)})
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+
+	for _, b := range []string{created, readBody(t, user.do("GET", "/api/v1/requests", nil)), readBody(t, user.do("GET", path, nil))} {
+		for _, leak := range []string{"SecretTracker", "OtherTracker", "g-a", "g-b", `"infoHash":"abc"`, `"indexerId":9`} {
+			assert.NotContains(t, b, leak)
+		}
+		assert.NotContains(t, b, `"originalRelease":{`)
+	}
+	got := decode[requestBody](t, user.do("GET", path, nil))
+	assert.Equal(t, "b", got.Release["title"])
+	assert.Zero(t, got.Release["size"])
+
+	mine := decodeString[requestBody](t, created)
+	assert.Equal(t, "a", mine.Release["title"])
+	assert.Equal(t, float64(42), mine.Release["size"])
+
+	full := readBody(t, owner.do("GET", path, nil))
+	assert.Contains(t, full, "OtherTracker")
+	assert.Contains(t, full, "SecretTracker")
+}

@@ -109,7 +109,7 @@ func TestLibraryCommentHiddenFromOtherUsers(t *testing.T) {
 	assert.Equal(t, "please and thanks", admin["comment"])
 }
 
-func TestLibraryReleaseAndInfoURLForAdminsOnly(t *testing.T) {
+func TestLibraryAdminOnlyFields(t *testing.T) {
 	ts := newTestServer(t)
 	owner := ts.loginAsOwner()
 	ts.newClient().loginAsUser()
@@ -123,6 +123,7 @@ func TestLibraryReleaseAndInfoURLForAdminsOnly(t *testing.T) {
 	admin := decode[map[string]any](t, ts.do("GET", "/api/v1/library/"+itoa(id), nil))
 	assert.Equal(t, "https://t.example/details/1", admin["infoUrl"])
 	require.NotNil(t, admin["release"])
+	assert.Equal(t, "idx", admin["indexer"])
 	list := decode[[]map[string]any](t, ts.do("GET", "/api/v1/library", nil))
 	require.Len(t, list, 1)
 	assert.Equal(t, "https://t.example/details/1", list[0]["infoUrl"])
@@ -132,10 +133,12 @@ func TestLibraryReleaseAndInfoURLForAdminsOnly(t *testing.T) {
 	got := decode[map[string]any](t, c.do("GET", "/api/v1/library/"+itoa(id), nil))
 	assert.NotContains(t, got, "infoUrl")
 	assert.Nil(t, got["release"])
+	assert.Equal(t, "", got["indexer"])
 	list = decode[[]map[string]any](t, c.do("GET", "/api/v1/library", nil))
 	require.Len(t, list, 1)
 	assert.NotContains(t, list[0], "infoUrl")
 	assert.Nil(t, list[0]["release"])
+	assert.Equal(t, "", list[0]["indexer"])
 }
 
 func TestLibraryAdminOnlyMutations(t *testing.T) {

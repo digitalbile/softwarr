@@ -1,6 +1,9 @@
 package httpapi
 
 import (
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"log/slog"
 	"net/http"
 	"slices"
@@ -14,6 +17,38 @@ import (
 )
 
 const prowlarrTimeout = 60 * time.Second
+
+// UserSearchResult is a search result for users who aren't admins: enough to
+// choose and request a release, without the indexer or anything that names
+// the release on it (ADR 0006). Key is opaque but stable across searches.
+type UserSearchResult struct {
+	Title         string    `json:"title"`
+	Size          int64     `json:"size"`
+	PublishDate   time.Time `json:"publishDate"`
+	Seeders       *int      `json:"seeders"`
+	Leechers      *int      `json:"leechers"`
+	Grabs         *int      `json:"grabs"`
+	Categories    []int     `json:"categories"`
+	Key           string    `json:"key"`
+	Status        string    `json:"status"`
+	LibraryItemID *int64    `json:"libraryItemId"`
+	Token         string    `json:"token"`
+}
+
+func (r SearchResult) forUser(secret []byte) UserSearchResult {
+	return UserSearchResult{
+		Title: r.Title, Size: r.Size, PublishDate: r.PublishDate,
+		Seeders: r.Seeders, Leechers: r.Leechers, Grabs: r.Grabs, Categories: r.Categories,
+		Key: opaqueKey(secret, r.Key), Status: r.Status, LibraryItemID: r.LibraryItemID, Token: r.Token,
+	}
+}
+
+// opaqueKey stands in for a release key, which can hold the indexer's GUID.
+func opaqueKey(secret []byte, key string) string {
+	mac := hmac.New(sha256.New, secret)
+	mac.Write([]byte(key))
+	return "k:" + hex.EncodeToString(mac.Sum(nil)[:16])
+}
 
 // SearchResult is one release as the browser sees it. The embedded Release
 // never serializes its download links; Token carries them, sealed, so a
@@ -105,7 +140,15 @@ func (s *server) handleSearch(w http.ResponseWriter, r *http.Request) {
 	slices.SortStableFunc(results, func(a, b SearchResult) int {
 		return b.PublishDate.Compare(a.PublishDate)
 	})
-	writeJSON(w, http.StatusOK, results)
+	if p.IsAdmin {
+		writeJSON(w, http.StatusOK, results)
+		return
+	}
+	users := make([]UserSearchResult, len(results))
+	for i, res := range results {
+		users[i] = res.forUser(secret)
+	}
+	writeJSON(w, http.StatusOK, users)
 }
 
 func (s *server) handleIndexers(w http.ResponseWriter, r *http.Request) {

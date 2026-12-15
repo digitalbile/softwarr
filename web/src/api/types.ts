@@ -76,13 +76,30 @@ export interface Release {
 
 export type SearchStatus = 'available' | 'requested' | 'requestable' | 'no_client'
 
-export interface SearchResult extends Release {
+// Admins get the whole release; other users get only what they need to pick
+// and request one (ADR 0006), and an opaque key.
+export interface SearchResult {
+  title: string
+  size: number
+  publishDate: string
+  seeders: number | null
+  leechers: number | null
+  grabs: number | null
+  categories: number[]
   key: string
   status: SearchStatus
   libraryItemId: number | null
   // Names this result in POST /requests and approve-with-replacement.
   token: string
-  // Only sent to admins: the release's page on the tracker.
+  // Only sent to admins.
+  guid?: string
+  indexer?: string
+  indexerId?: number
+  protocol?: string
+  infoHash?: string
+  fileCount?: number | null
+  indexerFlags?: string[] | null
+  // The release's page on the tracker.
   infoUrl?: string
 }
 
@@ -103,7 +120,9 @@ export interface Request {
   requesterId: number
   requester: string
   status: RequestStatus
+  // Users who aren't admins get only its title and size.
   release: Release
+  // Always null for users who aren't admins.
   originalRelease: Release | null
   comment?: string
   displayTitle: string
@@ -140,6 +159,7 @@ export interface LibraryItem {
   releaseName: string
   totalSize: number
   protocol: string
+  // Empty for users who aren't admins.
   indexer: string
   requester: string
   comment: string

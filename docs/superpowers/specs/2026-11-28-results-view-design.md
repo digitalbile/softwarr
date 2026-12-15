@@ -55,6 +55,10 @@ This changes the "Download links stay on the server" rule, so it gets an ADR (`d
 - `library.Item` gains `InfoURL string \`json:"infoUrl,omitempty"\``, copied from the release. The library handlers clear it and `Release` for non-admins, next to the comment. Only admins see the original release's details.
 - `LibraryItem` in `types.ts` gains `release: Release | null` and `infoUrl?: string`.
 
+### What users who aren't admins see (Go)
+
+Added after review. Users get only what they need to request a release: search sends them `UserSearchResult` (no GUID, indexer, protocol, info hash, file count or flags, and an HMAC key); a request's release is cut to its title and size with no `originalRelease`; a library item's indexer is cleared along with its release and tracker link. The UI hides the indexer column and the request dialog's "from <indexer>" when results have no indexer, and keys rows by token. See ADR 0006.
+
 ### ResultsView (UI)
 
 A new `web/src/components/ResultsView.tsx`, generic over the item type:

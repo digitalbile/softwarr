@@ -57,7 +57,8 @@ function Form({ result, commentRequired, onClose, onRequested }: Props & { resul
         <div>
           <Text fw={500}>{result.title}</Text>
           <Text size="sm" c="dimmed">
-            {formatBytes(result.size)} from {result.indexer}
+            {formatBytes(result.size)}
+            {result.indexer && ` from ${result.indexer}`}
           </Text>
         </div>
         <Textarea
