@@ -107,14 +107,19 @@ export function ReleaseTable({ results, onSelect, selectable, actionLabel, onOpe
       render: (r) => formatAge(r.publishDate),
       nowrap: true,
     },
-    {
-      key: 'indexer',
-      label: 'Indexer',
-      textSort: true,
-      sort: (r) => r.indexer.toLowerCase(),
-      render: (r) => r.indexer,
-      nowrap: true,
-    },
+    // Only admins get the indexer.
+    ...(results.some((r) => r.indexer)
+      ? [
+          {
+            key: 'indexer',
+            label: 'Indexer',
+            textSort: true,
+            sort: (r: SearchResult) => (r.indexer ?? '').toLowerCase(),
+            render: (r: SearchResult) => r.indexer,
+            nowrap: true,
+          },
+        ]
+      : []),
     {
       key: 'seeders',
       label: <IconArrowUp size={16} />,
@@ -139,7 +144,7 @@ export function ReleaseTable({ results, onSelect, selectable, actionLabel, onOpe
         {title(r)}
       </Text>
       <Text size="xs" c="dimmed">
-        {formatBytes(r.size)} · {formatAge(r.publishDate)} · {r.indexer}
+        {[formatBytes(r.size), formatAge(r.publishDate), r.indexer].filter(Boolean).join(' · ')}
       </Text>
       <Group justify="space-between" gap="xs" wrap="nowrap">
         <Group gap="sm" wrap="nowrap">
@@ -167,8 +172,9 @@ export function ReleaseTable({ results, onSelect, selectable, actionLabel, onOpe
   return (
     <ResultsView
       items={results}
-      // The same release can come from more than one indexer.
-      itemKey={(r) => `${r.key}|${r.indexerId}|${r.guid}`}
+      // The same release can come from more than one indexer, so key can
+      // repeat; every result has its own token.
+      itemKey={(r) => r.token}
       columns={columns}
       card={card}
       // Newest first.

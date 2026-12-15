@@ -38,6 +38,16 @@ func writeRequestError(w http.ResponseWriter, err error) {
 	}
 }
 
+// hideReleases cuts a request's releases down to the title and size unless
+// the viewer is an admin (ADR 0006).
+func hideReleases(p auth.Principal, req *requests.Request) {
+	if p.IsAdmin {
+		return
+	}
+	req.Release = prowlarr.Release{Title: req.Release.Title, Size: req.Release.Size, Categories: []int{}, IndexerFlags: []string{}}
+	req.OriginalRelease = nil
+}
+
 // openRelease returns the release sealed in a search result token issued to
 // the caller. ok is false when it wrote an error response.
 func (s *server) openRelease(w http.ResponseWriter, r *http.Request, token string) (rel prowlarr.Release, ok bool) {
@@ -78,6 +88,7 @@ func (s *server) handleCreateRequest(w http.ResponseWriter, r *http.Request) {
 		writeRequestError(w, err)
 		return
 	}
+	hideReleases(p, &req)
 	writeJSON(w, http.StatusCreated, req)
 }
 
@@ -88,6 +99,9 @@ func (s *server) handleListRequests(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		writeRequestError(w, err)
 		return
+	}
+	for i := range list {
+		hideReleases(p, &list[i])
 	}
 	writeJSON(w, http.StatusOK, list)
 }
@@ -103,6 +117,7 @@ func (s *server) handleGetRequest(w http.ResponseWriter, r *http.Request) {
 		writeRequestError(w, err)
 		return
 	}
+	hideReleases(p, &req)
 	writeJSON(w, http.StatusOK, req)
 }
 
@@ -174,6 +189,7 @@ func (s *server) requestAction(act func(*requests.Service, context.Context, auth
 			writeRequestError(w, err)
 			return
 		}
+		hideReleases(p, &req)
 		writeJSON(w, http.StatusOK, req)
 	}
 }
