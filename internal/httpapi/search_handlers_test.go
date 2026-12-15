@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -318,4 +319,36 @@ func TestProwlarrTestEndpoint(t *testing.T) {
 	r := decode[result](t, resp)
 	assert.False(t, r.OK)
 	assert.Contains(t, r.Error, "401")
+}
+
+func TestSearchSendsInfoURLToAdminsOnly(t *testing.T) {
+	ts := newTestServer(t)
+	fp := newFakeProwlarr(t)
+	configureProwlarr(t, ts, fp.URL)
+
+	admin := ts.newClient()
+	admin.loginAsOwner()
+	ts.loginAsUser()
+
+	type row struct {
+		Key     string  `json:"key"`
+		InfoURL *string `json:"infoUrl"`
+	}
+	rows := decode[[]row](t, admin.do("GET", "/api/v1/search?q=x", nil))
+	var found bool
+	for _, r := range rows {
+		if r.Key == keyA {
+			require.NotNil(t, r.InfoURL)
+			assert.Equal(t, "https://tracker.example/details/1001?passkey=secret", *r.InfoURL)
+			found = true
+		}
+	}
+	assert.True(t, found)
+
+	resp := ts.do("GET", "/api/v1/search?q=x", nil)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	body, err := io.ReadAll(resp.Body)
+	require.NoError(t, err)
+	assert.NotContains(t, string(body), "infoUrl")
+	assert.NotContains(t, string(body), "passkey=secret")
 }

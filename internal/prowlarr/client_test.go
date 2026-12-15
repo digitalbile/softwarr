@@ -39,11 +39,18 @@ func TestSearchParsesReleases(t *testing.T) {
 	assert.Equal(t, 42, *a.Seeders)
 	assert.Equal(t, []int{4000, 4010, 4020}, a.Categories)
 	assert.Equal(t, "0123456789ABCDEF0123456789ABCDEF01234567", a.InfoHash)
+	// Passed through unchanged: only admins get it.
+	assert.Equal(t, "https://tracker.example/details/1001?passkey=secret", a.InfoURL)
+	require.NotNil(t, a.FileCount)
+	assert.Equal(t, 3, *a.FileCount)
+	assert.Equal(t, []string{"freeleech"}, a.IndexerFlags)
 
 	b := got[1]
 	assert.Equal(t, "fedcba9876543210fedcba9876543210fedcba98", b.InfoHash)
 	assert.Contains(t, b.MagnetURL, "magnet:?xt=urn:btih:")
 	assert.Empty(t, b.DownloadURL)
+	assert.Equal(t, "https://tracker.example/details/1002", b.InfoURL)
+	assert.Nil(t, b.FileCount)
 
 	c := got[2]
 	assert.Equal(t, "usenet", c.Protocol)
@@ -51,6 +58,17 @@ func TestSearchParsesReleases(t *testing.T) {
 	require.NotNil(t, c.Grabs)
 	assert.Equal(t, 120, *c.Grabs)
 	assert.Empty(t, c.InfoHash)
+	assert.Empty(t, c.InfoURL)
+	assert.Equal(t, []string{}, c.IndexerFlags)
+}
+
+func TestWebURL(t *testing.T) {
+	for _, u := range []string{"https://t.example/d?id=1&passkey=x", "http://t.example/d"} {
+		assert.Equal(t, u, webURL(u), u)
+	}
+	for _, u := range []string{"javascript:alert(1)", "ftp://x/y", "/relative", "not a url", "https:///nohost", ""} {
+		assert.Empty(t, webURL(u), u)
+	}
 }
 
 func TestSearchSendsAPIKeyAndCategories(t *testing.T) {

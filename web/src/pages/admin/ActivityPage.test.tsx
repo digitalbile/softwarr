@@ -119,6 +119,8 @@ function found(over: Partial<SearchResult>): SearchResult {
     leechers: 0,
     grabs: null,
     infoHash: 'abc',
+    fileCount: null,
+    indexerFlags: [],
     categories: [],
     key: 'k',
     status: 'requestable',

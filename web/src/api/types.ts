@@ -69,6 +69,9 @@ export interface Release {
   grabs: number | null
   infoHash: string
   categories: number[]
+  fileCount: number | null
+  // Null in releases saved before softwarr read them.
+  indexerFlags: string[] | null
 }
 
 export type SearchStatus = 'available' | 'requested' | 'requestable' | 'no_client'
@@ -79,6 +82,8 @@ export interface SearchResult extends Release {
   libraryItemId: number | null
   // Names this result in POST /requests and approve-with-replacement.
   token: string
+  // Only sent to admins: the release's page on the tracker.
+  infoUrl?: string
 }
 
 export type RequestStatus =

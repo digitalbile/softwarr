@@ -13,6 +13,7 @@ func linkedRelease() Release {
 		GUID: "g", Title: "t", Protocol: "torrent", InfoHash: "abc",
 		DownloadURL: "http://prowlarr.local/1/download?apikey=secret",
 		MagnetURL:   "magnet:?xt=urn:btih:abc&tr=http://tracker/passkey",
+		InfoURL:     "https://tracker.example/details/1",
 	}
 }
 
@@ -23,6 +24,8 @@ func TestReleaseJSONOmitsDownloadLinks(t *testing.T) {
 	require.NoError(t, json.Unmarshal(b, &m))
 	assert.NotContains(t, m, "downloadUrl")
 	assert.NotContains(t, m, "magnetUrl")
+	assert.NotContains(t, m, "infoUrl")
+	assert.NotContains(t, string(b), "details")
 	assert.NotContains(t, string(b), "secret")
 	assert.NotContains(t, string(b), "passkey")
 	assert.Equal(t, "t", m["title"])
@@ -34,6 +37,7 @@ func TestStoredReleaseKeepsDownloadLinks(t *testing.T) {
 	b, err := MarshalStored(r)
 	require.NoError(t, err)
 	assert.Contains(t, string(b), `"downloadUrl"`)
+	assert.Contains(t, string(b), `"infoUrl"`)
 	got, err := UnmarshalStored(b)
 	require.NoError(t, err)
 	assert.Equal(t, r, got)

@@ -1,7 +1,9 @@
 package prowlarr
 
 import (
+	"cmp"
 	"encoding/json"
+	"net/url"
 	"strings"
 	"time"
 
@@ -10,7 +12,8 @@ import (
 
 // Release is one search result from Prowlarr. Its download links often carry
 // an indexer API key or a tracker passkey, so they never appear in its JSON;
-// use MarshalStored for the database and sealed tokens.
+// use MarshalStored for the database and sealed tokens. InfoURL, the release's
+// page on the tracker, is left out too: handlers add it for admins only.
 type Release struct {
 	GUID        string    `json:"guid"`
 	Title       string    `json:"title"`
@@ -26,6 +29,10 @@ type Release struct {
 	MagnetURL   string    `json:"-"`
 	InfoHash    string    `json:"infoHash"`
 	Categories  []int     `json:"categories"`
+	InfoURL     string    `json:"-"`
+	// FileCount is nil when the indexer doesn't say.
+	FileCount    *int     `json:"fileCount"`
+	IndexerFlags []string `json:"indexerFlags"`
 }
 
 // stored is a Release with its download links, as kept server side.
@@ -33,12 +40,13 @@ type stored struct {
 	Release
 	DownloadURL string `json:"downloadUrl"`
 	MagnetURL   string `json:"magnetUrl"`
+	InfoURL     string `json:"infoUrl"`
 }
 
 // MarshalStored encodes r with its download links, for the database and
 // sealed tokens. The result must never be sent to a browser.
 func MarshalStored(r Release) ([]byte, error) {
-	return json.Marshal(stored{Release: r, DownloadURL: r.DownloadURL, MagnetURL: r.MagnetURL})
+	return json.Marshal(stored{Release: r, DownloadURL: r.DownloadURL, MagnetURL: r.MagnetURL, InfoURL: r.InfoURL})
 }
 
 // UnmarshalStored decodes a release written by MarshalStored.
@@ -48,7 +56,7 @@ func UnmarshalStored(b []byte) (Release, error) {
 		return Release{}, err
 	}
 	r := s.Release
-	r.DownloadURL, r.MagnetURL = s.DownloadURL, s.MagnetURL
+	r.DownloadURL, r.MagnetURL, r.InfoURL = s.DownloadURL, s.MagnetURL, s.InfoURL
 	return r, nil
 }
 
@@ -109,6 +117,11 @@ type wireRelease struct {
 	MagnetURL   string         `json:"magnetUrl"`
 	InfoHash    string         `json:"infoHash"`
 	Categories  []wireCategory `json:"categories"`
+	InfoURL     string         `json:"infoUrl"`
+	CommentURL  string         `json:"commentUrl"`
+	Files       *int           `json:"files"`
+	// Raw, so an unexpected shape drops the flags instead of failing the search.
+	IndexerFlags json.RawMessage `json:"indexerFlags"`
 }
 
 type wireCategory struct {
@@ -123,11 +136,25 @@ func (w wireRelease) release() Release {
 		Seeders: w.Seeders, Leechers: w.Leechers, Grabs: w.Grabs,
 		DownloadURL: w.DownloadURL, MagnetURL: w.MagnetURL, InfoHash: w.InfoHash,
 		Categories: flattenCategories(nil, w.Categories),
+		InfoURL:    webURL(cmp.Or(w.InfoURL, w.CommentURL)), FileCount: w.Files,
 	}
 	if r.InfoHash == "" && r.MagnetURL != "" {
 		r.InfoHash, _ = torrentfile.ParseMagnet(r.MagnetURL)
 	}
+	if json.Unmarshal(w.IndexerFlags, &r.IndexerFlags) != nil || r.IndexerFlags == nil {
+		r.IndexerFlags = []string{}
+	}
 	return r
+}
+
+// webURL returns raw when it is an absolute http or https URL, else "". It
+// keeps a bad indexer definition from putting a javascript: link in the page.
+func webURL(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return ""
+	}
+	return raw
 }
 
 func flattenCategories(out []int, cats []wireCategory) []int {
