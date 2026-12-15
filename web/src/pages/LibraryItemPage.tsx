@@ -14,13 +14,14 @@ import {
   TextInput,
   Title,
 } from '@mantine/core'
+import { IconExternalLink } from '@tabler/icons-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { ApiError, api, urlBase } from '../api/client'
 import type { LibraryItem } from '../api/types'
 import { useAuth } from '../auth/useAuth'
-import { formatBytes } from '../format'
+import { formatBytes, formatCategories } from '../format'
 
 type RetentionMode = 'default' | 'never' | 'custom'
 
@@ -31,8 +32,10 @@ function modeOf(days: number | null): RetentionMode {
 function Detail({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <Table.Tr>
-      <Table.Th w={160}>{label}</Table.Th>
-      <Table.Td>{children}</Table.Td>
+      <Table.Th scope="row" w={{ base: 110, sm: 160 }}>
+        {label}
+      </Table.Th>
+      <Table.Td style={{ overflowWrap: 'anywhere' }}>{children}</Table.Td>
     </Table.Tr>
   )
 }
@@ -190,11 +193,12 @@ export function LibraryItemPage() {
   }
   const it = q.data
   if (!it) return null
+  const rel = it.release
 
   return (
     <Stack gap="md" maw={760}>
       <Group justify="space-between" align="flex-start">
-        <div>
+        <div style={{ overflowWrap: 'anywhere' }}>
           <Title order={3}>{it.title}</Title>
           {it.releaseName !== it.title && (
             <Text size="sm" c="dimmed">
@@ -202,14 +206,34 @@ export function LibraryItemPage() {
             </Text>
           )}
         </div>
-        <Button component="a" href={`${urlBase}/api/v1/library/${it.id}/download`} download size="xs">
-          Download
-        </Button>
+        <Group gap="xs">
+          {it.infoUrl && (
+            <Button
+              component="a"
+              href={it.infoUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              size="xs"
+              variant="default"
+              rightSection={<IconExternalLink size={14} />}
+            >
+              Open on tracker
+            </Button>
+          )}
+          <Button component="a" href={`${urlBase}/api/v1/library/${it.id}/download`} download size="xs">
+            Download
+          </Button>
+        </Group>
       </Group>
 
       <Table fz="sm" verticalSpacing={4}>
         <Table.Tbody>
           <Detail label="Size">{formatBytes(it.totalSize)}</Detail>
+          {it.indexer && <Detail label="Indexer">{it.indexer}</Detail>}
+          {it.protocol && <Detail label="Protocol">{it.protocol}</Detail>}
+          {rel?.publishDate && <Detail label="Published">{new Date(rel.publishDate).toLocaleDateString()}</Detail>}
+          {rel && rel.categories.length > 0 && <Detail label="Categories">{formatCategories(rel.categories)}</Detail>}
+          {rel?.infoHash && <Detail label="Info hash">{rel.infoHash}</Detail>}
           <Detail label="Requested by">{it.requester}</Detail>
           {it.comment && <Detail label="Comment">{it.comment}</Detail>}
           <Detail label="Approved by">{it.approver}</Detail>
