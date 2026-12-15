@@ -1,12 +1,15 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { HttpResponse, http } from 'msw'
-import { expect, test } from 'vitest'
-import type { LibraryItem } from '../api/types'
+import { beforeEach, expect, test } from 'vitest'
+import type { LibraryItem, Release } from '../api/types'
+import { setWideScreen } from '../test/screen'
 import { makeUser, server } from '../test/server'
 import { renderApp, setupApiServer } from '../test/utils'
 
 setupApiServer()
+// The list tests read items as table rows.
+beforeEach(() => setWideScreen(true))
 
 function item(over: Partial<LibraryItem>): LibraryItem {
   return {
@@ -168,4 +171,92 @@ test('missing item shows a message', async () => {
   renderApp('/library/99')
   expect(await screen.findByText("That library item doesn't exist.")).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Back to library' })).toHaveAttribute('href', '/library')
+})
+
+test('narrow screens show library items as cards', async () => {
+  setWideScreen(false)
+  server.use(
+    me(),
+    http.get('*/api/v1/library', () => HttpResponse.json([item({ id: 7 })])),
+  )
+  renderApp('/library')
+  await screen.findByText('Alpha app')
+  expect(screen.queryByRole('table')).not.toBeInTheDocument()
+  const card = screen.getByText('Alpha app').closest('article')!
+  expect(within(card).getByRole('link', { name: 'Download' })).toHaveAttribute('href', '/api/v1/library/7/download')
+})
+
+test('clicking a library item opens its page', async () => {
+  server.use(
+    me(),
+    http.get('*/api/v1/library', () => HttpResponse.json([item({ id: 1 })])),
+    http.get('*/api/v1/library/:id', () => HttpResponse.json(item({ id: 1, comment: 'for work' }))),
+  )
+  renderApp('/library')
+  const row = (await screen.findByText('Alpha app')).closest('tr')!
+  await userEvent.click(within(row).getAllByRole('cell')[1])
+  expect(await screen.findByText('for work')).toBeInTheDocument()
+})
+
+test("the Download button doesn't navigate", async () => {
+  server.use(
+    me(),
+    http.get('*/api/v1/library', () => HttpResponse.json([item({ id: 1 })])),
+    http.get('*/api/v1/library/:id', () => HttpResponse.json(item({ id: 1, comment: 'for work' }))),
+  )
+  renderApp('/library')
+  const row = (await screen.findByText('Alpha app')).closest('tr')!
+  const link = within(row).getByRole('link', { name: 'Download' })
+  // jsdom doesn't download; stop it trying to navigate.
+  link.addEventListener('click', (e) => e.preventDefault())
+  await userEvent.click(link)
+  expect(screen.getByPlaceholderText('Filter library')).toBeInTheDocument()
+  expect(screen.queryByText('for work')).not.toBeInTheDocument()
+})
+
+const release: Release = {
+  guid: 'g',
+  title: 'Alpha.App.1.0',
+  indexer: 'idx',
+  indexerId: 1,
+  protocol: 'torrent',
+  size: 1048576,
+  publishDate: '2026-11-01T10:00:00Z',
+  seeders: 3,
+  leechers: 0,
+  grabs: null,
+  infoHash: 'deadbeef',
+  categories: [4000],
+  fileCount: 1,
+  indexerFlags: [],
+}
+
+test('the item page shows release details and the tracker link', async () => {
+  server.use(
+    admin(),
+    http.get('*/api/v1/library/:id', () =>
+      HttpResponse.json(item({ id: 3, release, infoUrl: 'https://t.example/details/1' })),
+    ),
+  )
+  renderApp('/library/3')
+  await screen.findByText('Alpha app')
+  const value = (label: string) => screen.getByRole('rowheader', { name: label }).nextElementSibling
+  expect(value('Published')).toHaveTextContent(/\d/)
+  expect(value('Categories')).toHaveTextContent('PC')
+  expect(value('Info hash')).toHaveTextContent('deadbeef')
+  expect(value('Indexer')).toHaveTextContent('idx')
+  const link = screen.getByRole('link', { name: 'Open on tracker' })
+  expect(link).toHaveAttribute('href', 'https://t.example/details/1')
+  expect(link).toHaveAttribute('target', '_blank')
+})
+
+test('the item page without a release has no tracker link', async () => {
+  server.use(
+    me(),
+    http.get('*/api/v1/library/:id', () => HttpResponse.json(item({ id: 3 }))),
+  )
+  renderApp('/library/3')
+  await screen.findByText('Alpha app')
+  expect(screen.queryByRole('link', { name: 'Open on tracker' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('rowheader', { name: 'Published' })).not.toBeInTheDocument()
 })
