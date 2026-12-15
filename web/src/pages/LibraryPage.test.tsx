@@ -26,6 +26,7 @@ function item(over: Partial<LibraryItem>): LibraryItem {
     downloadCount: 0,
     files: [{ path: 'a.bin', size: 1048576 }],
     expiresAt: null,
+    release: null,
     ...over,
   }
 }

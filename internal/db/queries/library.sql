@@ -12,7 +12,8 @@ SELECT li.id, li.display_title, li.release_name, li.folder, li.total_size, li.pr
        CAST(COALESCE(r.requester_id, 0) AS INTEGER) AS requester_id,
        CAST(COALESCE(u.username, '') AS TEXT) AS requester,
        CAST(COALESCE(r.comment, '') AS TEXT) AS comment,
-       CAST(COALESCE(a.username, '') AS TEXT) AS approver
+       CAST(COALESCE(a.username, '') AS TEXT) AS approver,
+       CAST(COALESCE(r.release, '') AS TEXT) AS stored_release
 FROM library_items li
 LEFT JOIN requests r ON r.id = li.request_id
 LEFT JOIN users u ON u.id = r.requester_id
@@ -26,7 +27,8 @@ SELECT li.id, li.display_title, li.release_name, li.folder, li.total_size, li.pr
        CAST(COALESCE(r.requester_id, 0) AS INTEGER) AS requester_id,
        CAST(COALESCE(u.username, '') AS TEXT) AS requester,
        CAST(COALESCE(r.comment, '') AS TEXT) AS comment,
-       CAST(COALESCE(a.username, '') AS TEXT) AS approver
+       CAST(COALESCE(a.username, '') AS TEXT) AS approver,
+       CAST(COALESCE(r.release, '') AS TEXT) AS stored_release
 FROM library_items li
 LEFT JOIN requests r ON r.id = li.request_id
 LEFT JOIN users u ON u.id = r.requester_id

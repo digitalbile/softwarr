@@ -15,6 +15,7 @@ import (
 	"github.com/digitalbile/softwarr/internal/db/dbq"
 	"github.com/digitalbile/softwarr/internal/events"
 	"github.com/digitalbile/softwarr/internal/notify"
+	"github.com/digitalbile/softwarr/internal/prowlarr"
 	"github.com/digitalbile/softwarr/internal/settings"
 )
 
@@ -55,6 +56,11 @@ type Item struct {
 	DownloadCount    int        `json:"downloadCount"`
 	Files            []File     `json:"files"`
 	ExpiresAt        *time.Time `json:"expiresAt"`
+	// Release is the release the item was requested as, without its download
+	// links, or nil when there's no request.
+	Release *prowlarr.Release `json:"release"`
+	// InfoURL is the release's tracker page. Handlers clear it for non-admins.
+	InfoURL string `json:"infoUrl,omitempty"`
 
 	// Folder and RequesterID are for the server only.
 	Folder      string `json:"-"`
@@ -91,6 +97,16 @@ func toItem(r dbq.ListAvailableLibraryItemsRow, files []File, defaultDays int) I
 	if r.LastDownloadedAt.Valid {
 		t := time.Unix(r.LastDownloadedAt.Int64, 0)
 		it.LastDownloadedAt = &t
+	}
+	if r.StoredRelease != "" {
+		rel, err := prowlarr.UnmarshalStored([]byte(r.StoredRelease))
+		if err != nil {
+			slog.Warn("library: decode release", "id", r.ID, "err", err)
+		} else {
+			it.InfoURL = rel.InfoURL
+			rel.DownloadURL, rel.MagnetURL, rel.InfoURL = "", "", ""
+			it.Release = &rel
+		}
 	}
 	it.ExpiresAt = ExpiresAt(it, defaultDays)
 	return it

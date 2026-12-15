@@ -3,6 +3,8 @@ package library
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
+	"fmt"
 	"maps"
 	"net/http/httptest"
 	"os"
@@ -33,6 +35,7 @@ type env struct {
 	clock  *time.Time
 	broker *events.Broker
 	st     *settings.Store
+	users  int
 }
 
 func newEnv(t *testing.T) *env {
@@ -56,6 +59,12 @@ func newEnv(t *testing.T) *env {
 // addItem writes files under root/name and records an item importedAt now.
 func (e *env) addItem(t *testing.T, name string, files map[string]string) int64 {
 	t.Helper()
+	return e.addItemFor(t, name, 0, files)
+}
+
+// addItemFor is addItem for the request requestID (0 for none).
+func (e *env) addItemFor(t *testing.T, name string, requestID int64, files map[string]string) int64 {
+	t.Helper()
 	folder := filepath.Join(e.root, name)
 	res := importer.Result{Folder: folder, Mode: importer.ModeHardlink}
 	// Sorted, so the stored file order (and which file a test removes first)
@@ -69,7 +78,24 @@ func (e *env) addItem(t *testing.T, name string, files map[string]string) int64 
 		res.TotalSize += int64(len(content))
 	}
 	rel := prowlarr.Release{GUID: name, Title: name, Indexer: "idx", Protocol: "torrent", InfoHash: name}
-	id, err := CreateItem(context.Background(), e.q, 0, name+" title", rel, res, e.now)
+	id, err := CreateItem(context.Background(), e.q, requestID, name+" title", rel, res, e.now)
+	require.NoError(t, err)
+	return id
+}
+
+// addRequest records a user and a request whose release column holds release,
+// returning the request id.
+func (e *env) addRequest(t *testing.T, release string) int64 {
+	t.Helper()
+	res, err := e.db.Exec(`INSERT INTO users (username, created_at) VALUES (?, 0)`, fmt.Sprintf("u%d", e.users))
+	require.NoError(t, err)
+	e.users++
+	uid, err := res.LastInsertId()
+	require.NoError(t, err)
+	res, err = e.db.Exec(`INSERT INTO requests (requester_id, status, release, release_key, created_at, updated_at)
+		VALUES (?, 'available', ?, ?, 0, 0)`, uid, release, fmt.Sprintf("k%d", e.users))
+	require.NoError(t, err)
+	id, err := res.LastInsertId()
 	require.NoError(t, err)
 	return id
 }
@@ -478,4 +504,53 @@ func TestRootUnmounted(t *testing.T) {
 	require.NoError(t, os.RemoveAll(filepath.Join(e.root, "Item")))
 	assert.True(t, check(e.root), "empty while an item is recorded in it")
 	assert.False(t, check(t.TempDir()), "items elsewhere don't count")
+}
+
+func TestItemCarriesRequestRelease(t *testing.T) {
+	e := newEnv(t)
+	stored, err := prowlarr.MarshalStored(prowlarr.Release{
+		Title: "Thing.v1", Categories: []int{4000},
+		InfoURL:     "https://t.example/details/1",
+		DownloadURL: "https://t.example/dl?passkey=x",
+		MagnetURL:   "magnet:?xt=urn:btih:AB&tr=https://t.example/announce?passkey=x",
+	})
+	require.NoError(t, err)
+	id := e.addItemFor(t, "Thing.v1", e.addRequest(t, string(stored)), map[string]string{"a.txt": "a"})
+
+	got, err := e.svc.Get(context.Background(), id)
+	require.NoError(t, err)
+	list, err := e.svc.List(context.Background(), "")
+	require.NoError(t, err)
+	require.Len(t, list, 1)
+	for _, it := range []Item{got, list[0]} {
+		require.NotNil(t, it.Release)
+		assert.Equal(t, []int{4000}, it.Release.Categories)
+		assert.Empty(t, it.Release.DownloadURL)
+		assert.Empty(t, it.Release.MagnetURL)
+		assert.Equal(t, "https://t.example/details/1", it.InfoURL)
+		b, err := json.Marshal(it)
+		require.NoError(t, err)
+		assert.NotContains(t, string(b), "passkey")
+	}
+}
+
+func TestItemWithoutRequestHasNoRelease(t *testing.T) {
+	e := newEnv(t)
+	id := e.addItem(t, "Alone", map[string]string{"a.txt": "a"})
+	it, err := e.svc.Get(context.Background(), id)
+	require.NoError(t, err)
+	assert.Nil(t, it.Release)
+	b, err := json.Marshal(it)
+	require.NoError(t, err)
+	assert.Contains(t, string(b), `"release":null`)
+	assert.NotContains(t, string(b), "infoUrl")
+}
+
+func TestItemWithUndecodableReleaseStillLoads(t *testing.T) {
+	e := newEnv(t)
+	id := e.addItemFor(t, "Broken", e.addRequest(t, "{not json"), map[string]string{"a.txt": "a"})
+	it, err := e.svc.Get(context.Background(), id)
+	require.NoError(t, err)
+	assert.Nil(t, it.Release)
+	assert.Empty(t, it.InfoURL)
 }
