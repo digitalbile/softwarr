@@ -24,6 +24,8 @@ type SearchResult struct {
 	Status        string `json:"status"` // one of the requests.Release* values
 	LibraryItemID *int64 `json:"libraryItemId"`
 	Token         string `json:"token"`
+	// InfoURL is the release's tracker page, for admins only.
+	InfoURL string `json:"infoUrl,omitempty"`
 }
 
 const prowlarrUnreachableForUsers = "Couldn't reach Prowlarr. Ask an admin to check System > Health."
@@ -96,6 +98,9 @@ func (s *server) handleSearch(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		results[i] = SearchResult{Release: rel, Key: rel.Key(), Status: states[i].Status, LibraryItemID: states[i].LibraryItemID, Token: tok}
+		if p.IsAdmin {
+			results[i].InfoURL = rel.InfoURL
+		}
 	}
 	slices.SortStableFunc(results, func(a, b SearchResult) int {
 		return b.PublishDate.Compare(a.PublishDate)

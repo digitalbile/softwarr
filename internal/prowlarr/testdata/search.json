@@ -13,6 +13,9 @@
     "downloadUrl": "http://prowlarr.local/1/download?link=abc&file=Example.Editor",
     "magnetUrl": null,
     "infoHash": "0123456789ABCDEF0123456789ABCDEF01234567",
+    "infoUrl": "https://tracker.example/details/1001?passkey=secret",
+    "files": 3,
+    "indexerFlags": ["freeleech"],
     "categories": [
       {"id": 4000, "name": "PC", "subCategories": [{"id": 4010, "name": "PC/0day", "subCategories": []}]},
       {"id": 4020, "name": "PC/ISO"}
@@ -31,6 +34,7 @@
     "downloadUrl": null,
     "magnetUrl": "magnet:?xt=urn:btih:FEDCBA9876543210FEDCBA9876543210FEDCBA98&dn=Example.Player.9.0",
     "infoHash": null,
+    "commentUrl": "https://tracker.example/details/1002",
     "categories": [{"id": 4000, "name": "PC"}]
   },
   {
@@ -43,6 +47,8 @@
     "publishDate": "2026-02-20T00:00:00Z",
     "grabs": 120,
     "downloadUrl": "http://prowlarr.local/3/download?link=nzb",
+    "infoUrl": "javascript:alert(1)",
+    "indexerFlags": [1, 2],
     "categories": [{"id": 4030, "name": "PC/Mac"}]
   }
 ]

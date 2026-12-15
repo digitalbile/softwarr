@@ -22,6 +22,8 @@ function result(over: Partial<SearchResult>): SearchResult {
     leechers: 2,
     grabs: null,
     infoHash: 'abc',
+    fileCount: null,
+    indexerFlags: [],
     categories: [4000],
     key: 'k',
     status: 'requestable',
