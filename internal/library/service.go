@@ -57,7 +57,7 @@ type Item struct {
 	Files            []File     `json:"files"`
 	ExpiresAt        *time.Time `json:"expiresAt"`
 	// Release is the release the item was requested as, without its download
-	// links, or nil when there's no request.
+	// links, or nil when there's no request. Handlers clear it for non-admins.
 	Release *prowlarr.Release `json:"release"`
 	// InfoURL is the release's tracker page. Handlers clear it for non-admins.
 	InfoURL string `json:"infoUrl,omitempty"`
@@ -105,6 +105,9 @@ func toItem(r dbq.ListAvailableLibraryItemsRow, files []File, defaultDays int) I
 		} else {
 			it.InfoURL = rel.InfoURL
 			rel.DownloadURL, rel.MagnetURL, rel.InfoURL = "", "", ""
+			if rel.Categories == nil {
+				rel.Categories = []int{}
+			}
 			it.Release = &rel
 		}
 	}

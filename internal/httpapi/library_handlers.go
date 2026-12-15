@@ -37,12 +37,14 @@ func writeLibraryError(w http.ResponseWriter, err error) {
 }
 
 // hideForViewer clears the requester's comment unless the viewer is an admin
-// or the requester, and the tracker link unless the viewer is an admin.
+// or the requester, and the original release and its tracker link unless the
+// viewer is an admin.
 func hideForViewer(p auth.Principal, it *library.Item) {
 	if !p.IsAdmin && p.UserID != it.RequesterID {
 		it.Comment = ""
 	}
 	if !p.IsAdmin {
+		it.Release = nil
 		it.InfoURL = ""
 	}
 }

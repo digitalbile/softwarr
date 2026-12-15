@@ -554,3 +554,14 @@ func TestItemWithUndecodableReleaseStillLoads(t *testing.T) {
 	assert.Nil(t, it.Release)
 	assert.Empty(t, it.InfoURL)
 }
+
+func TestItemReleaseFromSparseJSONHasEmptyCategories(t *testing.T) {
+	e := newEnv(t)
+	id := e.addItemFor(t, "Sparse", e.addRequest(t, `{"title":"Sparse"}`), map[string]string{"a.txt": "a"})
+	it, err := e.svc.Get(context.Background(), id)
+	require.NoError(t, err)
+	require.NotNil(t, it.Release)
+	b, err := json.Marshal(it.Release)
+	require.NoError(t, err)
+	assert.Contains(t, string(b), `"categories":[]`)
+}

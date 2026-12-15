@@ -231,7 +231,10 @@ export function LibraryItemPage() {
           <Detail label="Size">{formatBytes(it.totalSize)}</Detail>
           {it.indexer && <Detail label="Indexer">{it.indexer}</Detail>}
           {it.protocol && <Detail label="Protocol">{it.protocol}</Detail>}
-          {rel?.publishDate && <Detail label="Published">{new Date(rel.publishDate).toLocaleDateString()}</Detail>}
+          {/* Go's zero time means the release had no date. */}
+          {rel && Date.parse(rel.publishDate) > 0 && (
+            <Detail label="Published">{new Date(rel.publishDate).toLocaleDateString()}</Detail>
+          )}
           {rel && rel.categories.length > 0 && <Detail label="Categories">{formatCategories(rel.categories)}</Detail>}
           {rel?.infoHash && <Detail label="Info hash">{rel.infoHash}</Detail>}
           <Detail label="Requested by">{it.requester}</Detail>

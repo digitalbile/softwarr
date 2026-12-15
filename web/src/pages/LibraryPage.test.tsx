@@ -260,3 +260,16 @@ test('the item page without a release has no tracker link', async () => {
   expect(screen.queryByRole('link', { name: 'Open on tracker' })).not.toBeInTheDocument()
   expect(screen.queryByRole('rowheader', { name: 'Published' })).not.toBeInTheDocument()
 })
+
+test('the item page skips a release date that was never set', async () => {
+  server.use(
+    admin(),
+    http.get('*/api/v1/library/:id', () =>
+      HttpResponse.json(item({ id: 3, release: { ...release, publishDate: '0001-01-01T00:00:00Z', categories: [] } })),
+    ),
+  )
+  renderApp('/library/3')
+  await screen.findByText('Alpha app')
+  expect(screen.queryByRole('rowheader', { name: 'Published' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('rowheader', { name: 'Categories' })).not.toBeInTheDocument()
+})

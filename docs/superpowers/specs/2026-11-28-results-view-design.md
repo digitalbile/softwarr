@@ -52,7 +52,7 @@ This changes the "Download links stay on the server" rule, so it gets an ADR (`d
 
 - `ListAvailableLibraryItems` and `GetAvailableLibraryItem` also select `r.release` (empty when there is no request).
 - `library.Item` gains `Release *prowlarr.Release` (`json:"release"`), decoded with `prowlarr.UnmarshalStored`. Its download and magnet links are cleared before the item leaves the service. They're already `json:"-"`, but clearing them keeps them out of anything else that reads `Item`. It is `nil` when the item has no request or the JSON doesn't decode. A decode failure is logged and doesn't fail the request.
-- `library.Item` gains `InfoURL string \`json:"infoUrl,omitempty"\``, copied from the release. The library handlers clear it for non-admins, next to `hideComment`.
+- `library.Item` gains `InfoURL string \`json:"infoUrl,omitempty"\``, copied from the release. The library handlers clear it and `Release` for non-admins, next to the comment. Only admins see the original release's details.
 - `LibraryItem` in `types.ts` gains `release: Release | null` and `infoUrl?: string`.
 
 ### ResultsView (UI)
