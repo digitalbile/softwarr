@@ -2,12 +2,15 @@ import { focusManager } from '@tanstack/react-query'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { HttpResponse, http } from 'msw'
-import { expect, test, vi } from 'vitest'
+import { beforeEach, expect, test, vi } from 'vitest'
 import type { SearchResult } from '../api/types'
+import { setWideScreen } from '../test/screen'
 import { makeUser, server } from '../test/server'
 import { FakeEventSource, renderApp, setupApiServer } from '../test/utils'
 
 setupApiServer()
+// Most tests read the results as table rows.
+beforeEach(() => setWideScreen(true))
 
 function result(over: Partial<SearchResult>): SearchResult {
   return {
@@ -123,7 +126,9 @@ test('no_client results have no request button', async () => {
   await runSearch()
   await screen.findByText('Gamma app')
   expect(screen.getAllByRole('button', { name: /^Request / })).toHaveLength(1)
-  expect(within(screen.getByText('Gamma app').closest('tr')!).queryByRole('button')).not.toBeInTheDocument()
+  expect(
+    within(screen.getByText('Gamma app').closest('tr')!).queryByRole('button', { name: /^Request / }),
+  ).not.toBeInTheDocument()
 })
 
 test('request dialog enforces required comment', async () => {
@@ -223,4 +228,72 @@ test('events and focus do not re-run the search, but the Search button does', as
 
   await u.click(screen.getByRole('button', { name: 'Search' }))
   await waitFor(() => expect(searches).toBe(2))
+})
+
+test('narrow screens show results as cards', async () => {
+  setWideScreen(false)
+  setup()
+  await runSearch()
+  await screen.findByText('Delta app')
+  expect(screen.queryByRole('table')).not.toBeInTheDocument()
+  const card = screen.getByText('Delta app').closest('article')!
+  expect(within(card).getByRole('button', { name: 'Request Delta app' })).toBeInTheDocument()
+  expect(within(card).getByText(/1\.0 GiB/)).toBeInTheDocument()
+})
+
+const detailed = result({
+  key: 'd',
+  guid: 'd',
+  title: 'Delta app',
+  infoUrl: 'https://tracker.example/details/9',
+  fileCount: 4,
+  indexerFlags: ['freeleech'],
+  categories: [4000, 4010],
+})
+
+test('clicking a result opens its details', async () => {
+  setup({ isAdmin: true }, () => HttpResponse.json([detailed]))
+  const u = await runSearch()
+  await u.click(await screen.findByRole('button', { name: 'Delta app' }))
+  const drawer = await screen.findByRole('dialog', { name: 'Delta app' })
+  const value = (label: string) => within(drawer).getByRole('rowheader', { name: label }).nextElementSibling
+  expect(value('Files')).toHaveTextContent('4')
+  expect(value('Flags')).toHaveTextContent('freeleech')
+  expect(value('Categories')).toHaveTextContent('PC, PC/0day')
+  expect(value('Info hash')).toHaveTextContent('abc')
+  expect(value('Indexer')).toHaveTextContent('Idx')
+  const link = within(drawer).getByRole('link', { name: 'Open on tracker' })
+  expect(link).toHaveAttribute('href', 'https://tracker.example/details/9')
+  expect(link).toHaveAttribute('target', '_blank')
+  expect(link.getAttribute('rel')).toContain('noreferrer')
+})
+
+test("details hide what the release doesn't have", async () => {
+  setup({}, () => HttpResponse.json([result({ key: 'd', title: 'Delta app', fileCount: null, indexerFlags: null })]))
+  const u = await runSearch()
+  await u.click(await screen.findByRole('button', { name: 'Delta app' }))
+  const drawer = await screen.findByRole('dialog', { name: 'Delta app' })
+  expect(within(drawer).getByRole('rowheader', { name: 'Size' })).toBeInTheDocument()
+  expect(within(drawer).queryByRole('link', { name: 'Open on tracker' })).not.toBeInTheDocument()
+  for (const label of ['Files', 'Flags', 'Grabs']) {
+    expect(within(drawer).queryByRole('rowheader', { name: label })).not.toBeInTheDocument()
+  }
+})
+
+test('Request in the details opens the request dialog', async () => {
+  setup({}, () => HttpResponse.json([detailed]))
+  const u = await runSearch()
+  await u.click(await screen.findByRole('button', { name: 'Delta app' }))
+  const drawer = await screen.findByRole('dialog', { name: 'Delta app' })
+  await u.click(within(drawer).getByRole('button', { name: 'Request Delta app' }))
+  expect(await screen.findByRole('dialog', { name: 'Request this release' })).toBeInTheDocument()
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Delta app' })).not.toBeInTheDocument())
+})
+
+test("the Request button in a row doesn't open the details", async () => {
+  setup({}, () => HttpResponse.json([detailed]))
+  const u = await runSearch()
+  await u.click(await screen.findByRole('button', { name: 'Request Delta app' }))
+  expect(await screen.findByRole('dialog', { name: 'Request this release' })).toBeInTheDocument()
+  expect(screen.queryByRole('dialog', { name: 'Delta app' })).not.toBeInTheDocument()
 })
