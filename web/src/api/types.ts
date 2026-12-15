@@ -151,6 +151,10 @@ export interface LibraryItem {
   downloadCount: number
   files: LibraryFile[]
   expiresAt: string | null
+  // The release it was requested as; null when there was no request.
+  release: Release | null
+  // Only sent to admins: the release's page on the tracker.
+  infoUrl?: string
 }
 
 export interface Notification {

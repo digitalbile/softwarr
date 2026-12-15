@@ -109,6 +109,33 @@ func TestLibraryCommentHiddenFromOtherUsers(t *testing.T) {
 	assert.Equal(t, "please and thanks", admin["comment"])
 }
 
+func TestLibraryInfoURLForAdminsOnly(t *testing.T) {
+	ts := newTestServer(t)
+	owner := ts.loginAsOwner()
+	ts.newClient().loginAsUser()
+	root := t.TempDir()
+	id, _ := addLibraryItem(t, ts, root, "Linked", owner.ID, map[string]string{"a.txt": "a"})
+	stored, err := prowlarr.MarshalStored(prowlarr.Release{Title: "Linked", InfoURL: "https://t.example/details/1"})
+	require.NoError(t, err)
+	_, err = ts.DB.Exec(`UPDATE requests SET release = ? WHERE id = (SELECT request_id FROM library_items WHERE id = ?)`, string(stored), id)
+	require.NoError(t, err)
+
+	admin := decode[map[string]any](t, ts.do("GET", "/api/v1/library/"+itoa(id), nil))
+	assert.Equal(t, "https://t.example/details/1", admin["infoUrl"])
+	list := decode[[]map[string]any](t, ts.do("GET", "/api/v1/library", nil))
+	require.Len(t, list, 1)
+	assert.Equal(t, "https://t.example/details/1", list[0]["infoUrl"])
+
+	c := ts.newClient()
+	c.login("user", testPassword)
+	got := decode[map[string]any](t, c.do("GET", "/api/v1/library/"+itoa(id), nil))
+	assert.NotContains(t, got, "infoUrl")
+	require.NotNil(t, got["release"])
+	list = decode[[]map[string]any](t, c.do("GET", "/api/v1/library", nil))
+	require.Len(t, list, 1)
+	assert.NotContains(t, list[0], "infoUrl")
+}
+
 func TestLibraryAdminOnlyMutations(t *testing.T) {
 	ts := newTestServer(t)
 	ts.loginAsOwner()

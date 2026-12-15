@@ -36,11 +36,14 @@ func writeLibraryError(w http.ResponseWriter, err error) {
 	}
 }
 
-// hideComment clears the requester's comment unless the viewer is an admin or
-// the requester.
-func hideComment(p auth.Principal, it *library.Item) {
+// hideForViewer clears the requester's comment unless the viewer is an admin
+// or the requester, and the tracker link unless the viewer is an admin.
+func hideForViewer(p auth.Principal, it *library.Item) {
 	if !p.IsAdmin && p.UserID != it.RequesterID {
 		it.Comment = ""
+	}
+	if !p.IsAdmin {
+		it.InfoURL = ""
 	}
 }
 
@@ -52,7 +55,7 @@ func (s *server) handleListLibrary(w http.ResponseWriter, r *http.Request) {
 	}
 	p, _ := auth.FromContext(r.Context())
 	for i := range items {
-		hideComment(p, &items[i])
+		hideForViewer(p, &items[i])
 	}
 	writeJSON(w, http.StatusOK, items)
 }
@@ -68,7 +71,7 @@ func (s *server) handleGetLibraryItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p, _ := auth.FromContext(r.Context())
-	hideComment(p, &it)
+	hideForViewer(p, &it)
 	writeJSON(w, http.StatusOK, it)
 }
 
