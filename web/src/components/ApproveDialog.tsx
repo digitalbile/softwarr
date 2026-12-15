@@ -120,7 +120,7 @@ function Form({ request, mode, onClose, onApprove }: Props & { request: ApproveT
       )}
       {search.isLoading && <Loader size="sm" />}
       {search.data && (
-        <ReleaseTable results={search.data} onSelect={setChosen} selectable={canPick} actionLabel="Use" />
+        <ReleaseTable results={search.data} onSelect={setChosen} selectable={canPick} actionLabel="Use" forceList />
       )}
       {chosen && (
         <Group gap="xs">

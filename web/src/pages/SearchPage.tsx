@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { api } from '../api/client'
 import type { Indexer, SearchResult } from '../api/types'
 import { useAuth } from '../auth/useAuth'
+import { ReleaseDrawer } from '../components/ReleaseDrawer'
 import { ReleaseTable } from '../components/ReleaseTable'
 import { RequestDialog } from '../components/RequestDialog'
 
@@ -19,6 +20,7 @@ export function SearchPage() {
   const [picked, setPicked] = useState<string[]>([])
   const [submitted, setSubmitted] = useState<Submitted | null>(null)
   const [selected, setSelected] = useState<SearchResult | null>(null)
+  const [opened, setOpened] = useState<SearchResult | null>(null)
 
   const indexers = useQuery({
     queryKey: ['indexers'],
@@ -95,7 +97,15 @@ export function SearchPage() {
         </Alert>
       )}
       {search.isLoading && <Loader size="sm" />}
-      {search.data && <ReleaseTable results={search.data} onSelect={setSelected} />}
+      {search.data && <ReleaseTable results={search.data} onSelect={setSelected} onOpen={setOpened} />}
+      <ReleaseDrawer
+        result={opened}
+        onClose={() => setOpened(null)}
+        onRequest={(r) => {
+          setOpened(null)
+          setSelected(r)
+        }}
+      />
       <RequestDialog
         result={selected}
         commentRequired={!!user?.commentRequired}
