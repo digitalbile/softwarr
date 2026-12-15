@@ -135,3 +135,13 @@ test('empty items render the empty node', () => {
   render(view({ items: [] }))
   expect(screen.getByText('Nothing here.')).toBeInTheDocument()
 })
+
+test('selecting text in a row does not open it', async () => {
+  setWideScreen(true)
+  const onOpen = vi.fn()
+  render(view({ onOpen }))
+  await screen.findByRole('table')
+  vi.spyOn(window, 'getSelection').mockReturnValue({ toString: () => 'Bravo' } as Selection)
+  await userEvent.click(screen.getByText('30 MB'))
+  expect(onOpen).not.toHaveBeenCalled()
+})

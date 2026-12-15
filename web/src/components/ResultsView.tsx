@@ -75,6 +75,8 @@ function opener<T>(item: T, onOpen?: (item: T) => void) {
   if (!onOpen) return undefined
   return (e: MouseEvent) => {
     if ((e.target as Element).closest('a, button, input, [role="button"], [role="radio"]')) return
+    // A drag to select text, say to copy a release name, ends in a click too.
+    if (window.getSelection()?.toString()) return
     onOpen(item)
   }
 }

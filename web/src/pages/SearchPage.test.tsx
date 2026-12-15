@@ -297,3 +297,14 @@ test("the Request button in a row doesn't open the details", async () => {
   expect(await screen.findByRole('dialog', { name: 'Request this release' })).toBeInTheDocument()
   expect(screen.queryByRole('dialog', { name: 'Delta app' })).not.toBeInTheDocument()
 })
+
+test('the drawer keeps its release while it closes', async () => {
+  setup({}, () => HttpResponse.json([detailed]))
+  const u = await runSearch()
+  await u.click(await screen.findByRole('button', { name: 'Delta app' }))
+  const drawer = await screen.findByRole('dialog', { name: 'Delta app' })
+  await u.click(within(drawer).getByRole('button', { name: /close/i }))
+  // Until the slide-out finishes, it still shows the release, not an empty panel.
+  expect(within(drawer).getByRole('rowheader', { name: 'Size' })).toBeInTheDocument()
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Delta app' })).not.toBeInTheDocument())
+})

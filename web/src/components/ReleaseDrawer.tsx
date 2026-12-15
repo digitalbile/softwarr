@@ -1,7 +1,7 @@
 import { Button, Drawer, Group, Stack, Table, useMantineTheme } from '@mantine/core'
 import { useMediaQuery } from '@mantine/hooks'
 import { IconExternalLink } from '@tabler/icons-react'
-import type { ReactNode } from 'react'
+import { type ReactNode, useState } from 'react'
 import type { SearchResult } from '../api/types'
 import { formatAge, formatBytes, formatCategories } from '../format'
 import { ReleaseStatus } from './ReleaseTable'
@@ -16,16 +16,20 @@ interface Props {
 export function ReleaseDrawer({ result, onClose, onRequest }: Props) {
   const theme = useMantineTheme()
   const wide = useMediaQuery(`(min-width: ${theme.breakpoints.sm})`, false, { getInitialValueInEffect: false })
+  // Keep showing the last release while the drawer slides shut.
+  const [shown, setShown] = useState(result)
+  if (result !== null && result !== shown) setShown(result)
   return (
     <Drawer
       opened={result !== null}
       onClose={onClose}
       position="right"
       size={wide ? 'md' : '100%'}
-      title={result?.title}
+      title={shown?.title}
+      closeButtonProps={{ 'aria-label': 'Close' }}
       styles={{ title: { overflowWrap: 'anywhere', fontWeight: 600 } }}
     >
-      {result && <Details result={result} onRequest={onRequest} />}
+      {shown && <Details result={shown} onRequest={onRequest} />}
     </Drawer>
   )
 }
