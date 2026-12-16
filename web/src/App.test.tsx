@@ -254,6 +254,23 @@ test('bell shows unread count and marks all as read', async () => {
   await waitFor(() => expect(marked).toEqual({ all: true }))
 })
 
+test('the notifications list scrolls inside the popover', async () => {
+  signedInAs()
+  server.use(
+    http.get('*/api/v1/notifications', () =>
+      HttpResponse.json([
+        { id: 1, type: 'request.available', message: 'Welcome', requestId: 1, itemId: null, read: false, createdAt: 1 },
+      ]),
+    ),
+  )
+  renderApp('/search')
+  await userEvent.click(await screen.findByRole('button', { name: /Notifications/ }))
+  const item = await screen.findByText('Welcome')
+  let box: HTMLElement | null = item
+  while (box && !box.style.maxHeight) box = box.parentElement
+  expect(box?.querySelector('.mantine-ScrollArea-viewport')).toBeTruthy()
+})
+
 test('a stream the browser gave up on is reopened with a backoff', async () => {
   signedInAs()
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true })

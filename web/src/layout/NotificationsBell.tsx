@@ -1,4 +1,4 @@
-import { ActionIcon, Badge, Button, Group, Popover, Stack, Text } from '@mantine/core'
+import { ActionIcon, Badge, Button, Group, Popover, ScrollArea, Stack, Text } from '@mantine/core'
 import { IconBell } from '@tabler/icons-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../api/client'
@@ -52,18 +52,22 @@ export function NotificationsBell() {
             Nothing yet.
           </Text>
         ) : (
-          <Stack gap={6}>
-            {items.map((n) => (
-              <div key={n.id}>
-                <Text size="sm" fw={n.read ? 400 : 600}>
-                  {n.message}
-                </Text>
-                <Text size="xs" c="dimmed">
-                  {new Date(n.createdAt * 1000).toLocaleString()}
-                </Text>
-              </div>
-            ))}
-          </Stack>
+          // Long messages can make the list taller than the window. Scroll it
+          // here, or the page grows instead.
+          <ScrollArea.Autosize mah="70vh" type="auto" offsetScrollbars>
+            <Stack gap={6}>
+              {items.map((n) => (
+                <div key={n.id}>
+                  <Text size="sm" fw={n.read ? 400 : 600}>
+                    {n.message}
+                  </Text>
+                  <Text size="xs" c="dimmed">
+                    {new Date(n.createdAt * 1000).toLocaleString()}
+                  </Text>
+                </div>
+              ))}
+            </Stack>
+          </ScrollArea.Autosize>
         )}
       </Popover.Dropdown>
     </Popover>
