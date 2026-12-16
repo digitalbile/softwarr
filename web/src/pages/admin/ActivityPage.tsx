@@ -12,7 +12,7 @@ export function ActivityPage() {
   const [abandoning, setAbandoning] = useState<Activity | null>(null)
   const [replacing, setReplacing] = useState<Activity | null>(null)
   const [actionError, setActionError] = useState('')
-  const list = useQuery({ queryKey: ['activity'], queryFn: () => api<Activity[]>('/activity') })
+  const list = useQuery({ queryKey: ['activity'], queryFn: () => api<Activity[]>('/queue') })
 
   const run = async (id: number, action: string) => {
     setActionError('')

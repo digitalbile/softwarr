@@ -26,7 +26,7 @@ function setup(rows: Activity[], extra: Parameters<typeof server.use> = []) {
   server.use(
     ...extra,
     http.get('*/api/v1/auth/me', () => HttpResponse.json(makeUser({ isAdmin: true }))),
-    http.get('*/api/v1/activity', () => HttpResponse.json(rows)),
+    http.get('*/api/v1/queue', () => HttpResponse.json(rows)),
   )
   renderApp('/activity')
 }
@@ -92,7 +92,7 @@ test('conflict on retry shows the message and refetches', async () => {
   setup(
     [],
     [
-      http.get('*/api/v1/activity', () => {
+      http.get('*/api/v1/queue', () => {
         fetches++
         return HttpResponse.json([act({ requestId: 2, title: 'Broken app', status: 'failed' })])
       }),

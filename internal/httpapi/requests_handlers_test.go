@@ -306,7 +306,7 @@ func TestRequestErrorDetailIsForAdminsOnly(t *testing.T) {
 
 	got := decode[map[string]any](t, ts.do("GET", "/api/v1/requests/"+itoa(id), nil))
 	assert.Equal(t, "Importing from /downloads/Thing failed: permission denied", got["errorDetail"])
-	act := decode[[]map[string]any](t, ts.do("GET", "/api/v1/activity", nil))
+	act := decode[[]map[string]any](t, ts.do("GET", "/api/v1/queue", nil))
 	require.Len(t, act, 1)
 	assert.Equal(t, "Importing from /downloads/Thing failed: permission denied", act[0]["errorDetail"])
 }

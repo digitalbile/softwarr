@@ -38,10 +38,10 @@ func TestActivityEndpoint(t *testing.T) {
 	_, err := ts.DB.Exec("UPDATE requests SET status = 'downloading', progress = 0.25, last_progress_at = ? WHERE id = ?", stale, a.ID)
 	require.NoError(t, err)
 
-	resp = user.do("GET", "/api/v1/activity", nil)
+	resp = user.do("GET", "/api/v1/queue", nil)
 	assert.Equal(t, http.StatusForbidden, resp.StatusCode)
 
-	resp = owner.do("GET", "/api/v1/activity", nil)
+	resp = owner.do("GET", "/api/v1/queue", nil)
 	require.Equal(t, http.StatusOK, resp.StatusCode)
 	list := decode[[]activityBody](t, resp)
 	require.Len(t, list, 1, "pending request %d is not activity", b.ID)
@@ -53,4 +53,16 @@ func TestActivityEndpoint(t *testing.T) {
 	assert.InDelta(t, 0.25, got.Progress, 1e-9)
 	assert.True(t, got.Stalled)
 	assert.NotEmpty(t, got.UpdatedAt)
+}
+
+// EasyPrivacy blocks same-site XHRs to any path ending in /api/v1/activity,
+// so the web app uses /queue. The old path stays for scripts using the API key.
+func TestActivityOldPathStillServed(t *testing.T) {
+	ts := newTestServer(t)
+	owner := ts.newClient()
+	owner.loginAsOwner()
+	resp := owner.do("GET", "/api/v1/activity", nil)
+	assert.Equal(t, http.StatusOK, resp.StatusCode)
+	resp = ts.newClient().do("GET", "/api/v1/activity", nil)
+	assert.Equal(t, http.StatusUnauthorized, resp.StatusCode)
 }
